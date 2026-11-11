@@ -1,8 +1,10 @@
 import React from 'react';
 import { useLoader } from '../context/LoaderContext.jsx';
+import { useCms } from '../cms/CmsContext.jsx';
 
 export default function Footer() {
   const { triggerPageLoad } = useLoader();
+  const cms = useCms();
 
   const handleLinkClick = (e, path) => {
     e.preventDefault();
@@ -43,7 +45,7 @@ export default function Footer() {
               </div>
             </a>
             <p style={{ color: 'var(--text2)', fontSize: '0.92rem', lineHeight: 1.6, maxWidth: '360px' }}>
-              Freelance SEO Expert &amp; Digital Marketer. Remote across India. On-site in Lucknow, Kanpur and Noida.
+              {cms?.footer?.about_text || 'Freelance SEO Expert & Digital Marketer. Remote across India. On-site in Lucknow, Kanpur and Noida.'}
             </p>
             <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem', color: 'var(--text2)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -150,7 +152,7 @@ export default function Footer() {
 
         <div className="footer-bottom" style={{ borderTop: '1px solid var(--border2)', marginTop: '40px', paddingTop: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <p style={{ color: 'var(--text3)', fontSize: '0.82rem', margin: 0 }}>
-            &copy; {new Date().getFullYear()} Anirudh Kumar. All rights reserved. Professional Freelance SEO &amp; Digital Marketing Consultant.
+            {cms?.footer?.copyright || `© ${new Date().getFullYear()} Anirudh Kumar. All rights reserved. Professional Freelance SEO & Digital Marketing Consultant.`}
           </p>
           <div style={{ display: 'flex', gap: '20px', fontSize: '0.82rem' }}>
             <a href="/privacy-policy" onClick={(e) => handleLinkClick(e, '/privacy-policy')} style={{ color: 'var(--text3)' }}>Privacy Policy</a>

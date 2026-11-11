@@ -3,11 +3,15 @@ node_modules/
 
 # Production build
 dist/
+.next/
 
 # Environment files
 .env
 .env.local
 .env.*.local
+
+# Database backups contain private content and password hashes
+backups/
 
 # Logs & temporary files
 *.log

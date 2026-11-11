@@ -8,14 +8,14 @@ import React from 'react';
  * - 100% lightweight & fast: zero heavy WebGL lag, zero horizontal scroll
  * - Pristine on all devices: iPhone, Android, Tablet, and Desktop
  */
-export default function HeroAbstract3D() {
+export default function HeroAbstract3D({ portrait }) {
   return (
     <div className="hero-portrait-container">
       <div className="hero-portrait-frame">
         <div className="hero-portrait-ambient-glow" />
 
         <img
-          src="/Untitled design (12).png"
+          src={portrait || '/Untitled design (12).png'}
           alt="Anirudh Kumar - SEO Expert & Digital Marketer"
           className="hero-portrait-image"
           loading="eager"

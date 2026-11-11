@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCms } from '../cms/CmsContext.jsx';
 
 const steps = [
   {
@@ -70,8 +71,19 @@ const steps = [
 
 export default function InteractiveProcessTimeline() {
   const [activeStep, setActiveStep] = useState(0);
+  const cms = useCms();
+  const stepsSource = Array.isArray(cms?.steps)
+    ? cms.steps.map((item) => ({
+        step: item.step_label,
+        title: item.title,
+        subtitle: item.subtitle,
+        icon: item.icon,
+        description: item.description,
+        deliverables: item.deliverables || [],
+      }))
+    : steps;
 
-  const current = steps[activeStep];
+  const current = stepsSource[activeStep] || stepsSource[0];
 
   return (
     <div className="interactive-process-timeline">
@@ -85,7 +97,7 @@ export default function InteractiveProcessTimeline() {
           marginBottom: '32px'
         }}
       >
-        {steps.map((s, index) => (
+        {stepsSource.map((s, index) => (
           <button
             key={s.step}
             type="button"

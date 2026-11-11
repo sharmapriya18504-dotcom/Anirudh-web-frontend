@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.jsx';
 import TiltCard3D from './TiltCard3D.jsx';
+import { useCms } from '../cms/CmsContext.jsx';
 
 export default function InteractivePricing({ onSelectPlan }) {
   const navigate = useNavigate();
 
-  const plans = [
+  const cms = useCms();
+  const defaultPlans = [
     {
       id: 'starter',
       name: 'Starter',
@@ -66,6 +68,20 @@ export default function InteractivePricing({ onSelectPlan }) {
     },
   ];
 
+  const plans = Array.isArray(cms?.pricing)
+    ? cms.pricing.map((plan) => ({
+        id: plan.slug,
+        name: plan.name,
+        price: plan.price,
+        period: plan.period || '/month',
+        desc: plan.description,
+        popular: Boolean(plan.featured),
+        features: (plan.features || []).filter((item) => item.included).map((item) => item.feature),
+        notIncluded: (plan.features || []).filter((item) => !item.included).map((item) => item.feature),
+        ctaText: plan.cta_label,
+      }))
+    : defaultPlans;
+
   const handleChoose = (plan) => {
     const contact = document.getElementById('contact');
     if (contact) {
@@ -120,7 +136,7 @@ export default function InteractivePricing({ onSelectPlan }) {
             style={{ height: '100%' }}
           >
             <div
-              className={`pricing-card ${p.popular ? 'popular' : ''}`}
+              className={`pricing-card reveal ${p.popular ? 'popular' : ''}`}
               style={{
                 height: '100%',
                 display: 'flex',

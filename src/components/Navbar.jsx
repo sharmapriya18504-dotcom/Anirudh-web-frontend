@@ -1,27 +1,70 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link } from '../lib/router.jsx';
 import { useLoader } from '../context/LoaderContext.jsx';
+import { bindUiSounds } from '../lib/uiSound.js';
+import { useCms } from '../cms/CmsContext.jsx';
+
+function DynamicNav({ items, isActive, onNavigate, pathname }) {
+  const top = items.filter((item) => !item.parent_id);
+  return (
+    <ul className="nav-links">
+      {top.map((item) => {
+        const children = items.filter((child) => child.parent_id === item.id);
+        const active = item.url === '/' ? pathname === '/' : isActive(item.url);
+        if (!children.length) {
+          return (
+            <li key={item.id}>
+              <a href={item.url} className={active ? 'active-nav-link' : ''} onClick={(event) => onNavigate(event, item.url)}>{item.label}</a>
+            </li>
+          );
+        }
+        return (
+          <li className="nav-item-dropdown" key={item.id}>
+            <a href={item.url} className={active ? 'active-nav-link' : ''} onClick={(event) => onNavigate(event, item.url)}>
+              {item.label} <i className="bi bi-chevron-down" style={{ fontSize: '0.7rem', marginLeft: '4px' }}></i>
+            </a>
+            <div className="dropdown-menu">
+              {children.map((child) => (
+                <a key={child.id} href={child.url} onClick={(event) => onNavigate(event, child.url)}>
+                  <span>{child.label}</span> <i className="bi bi-arrow-right dropdown-arrow"></i>
+                </a>
+              ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export default function Navbar() {
-  const [theme, setTheme] = useState(() => {
-    var v = localStorage.getItem('ak_theme_pm_v1');
-    if (!v) {
-      localStorage.setItem('ak_theme_pm_v1', 'light');
-      localStorage.setItem('theme', 'light');
-      return 'light';
-    }
-    return localStorage.getItem('theme') || 'light';
-  });
+  const [theme, setTheme] = useState('light');
+  const [themeReady, setThemeReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
+  const cms = useCms();
+  const navItems = Array.isArray(cms?.navigation) ? cms.navigation : null;
   const { triggerPageLoad } = useLoader();
 
   useEffect(() => {
+    const version = localStorage.getItem('ak_theme_pm_v1');
+    if (!version) {
+      localStorage.setItem('ak_theme_pm_v1', 'light');
+      localStorage.setItem('theme', 'light');
+      setTheme('light');
+    } else {
+      setTheme(localStorage.getItem('theme') || 'light');
+    }
+    setThemeReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!themeReady) return;
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('theme', theme);
     localStorage.setItem('ak_theme_pm_v1', theme);
-  }, [theme]);
+  }, [theme, themeReady]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -44,6 +87,22 @@ export default function Navbar() {
   const toggleMenu = () => {
     setMenuOpen((prev) => !prev);
   };
+
+  useEffect(() => {
+    document.body.classList.toggle('nav-open', menuOpen);
+    return () => document.body.classList.remove('nav-open');
+  }, [menuOpen]);
+
+  useEffect(() => bindUiSounds(), []);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const handleNavClick = (e, path) => {
     e.preventDefault();
@@ -103,6 +162,7 @@ export default function Navbar() {
             </div>
           </a>
 
+          {navItems ? <DynamicNav items={navItems} isActive={isActive} onNavigate={handleNavClick} pathname={location.pathname} /> : (
           <ul className="nav-links">
             <li>
               <a
@@ -192,6 +252,7 @@ export default function Navbar() {
               </a>
             </li>
           </ul>
+          )}
 
           <div className="nav-actions">
             <button
@@ -223,20 +284,21 @@ export default function Navbar() {
               <span>Get Free SEO Audit</span>
               <i className="bi bi-arrow-right-short" style={{ fontSize: '1.2rem' }}></i>
             </a>
-            <div
-              className={`hamburger ${menuOpen ? 'active' : ''}`}
+            <button
+              type="button"
+              className="hamburger"
               onClick={toggleMenu}
-              aria-label="Open mobile menu"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
             >
               <span></span>
               <span></span>
               <span></span>
-            </div>
+            </button>
           </div>
         </div>
       </nav>
 
-      {/* MOBILE MENU */}
       <div className={`mobile-menu ${menuOpen ? 'open' : ''}`} id="mobileMenu">
         <button
           onClick={toggleMenu}
@@ -246,7 +308,6 @@ export default function Navbar() {
           ✕
         </button>
         <div className="mobile-menu-links">
-          {/* Mobile Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}

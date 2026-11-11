@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '../lib/router.jsx';
 
 const LoaderContext = createContext(null);
 
@@ -42,10 +42,8 @@ export function LoaderProvider({ children }) {
   }, [startLoaderAnimation]);
 
   const triggerPageLoad = useCallback((toPath) => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    if (toPath) {
-      navigate(toPath);
-    }
+    if (toPath) navigate(toPath);
+    window.scrollTo(0, 0);
     setKey(prev => prev + 1); // Triggers re-render for fresh counters, typewriter, and reveals
     startLoaderAnimation();
   }, [navigate, startLoaderAnimation]);

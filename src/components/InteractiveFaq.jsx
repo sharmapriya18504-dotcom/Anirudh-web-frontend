@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCms } from '../cms/CmsContext.jsx';
 
 const FAQ_DATA = [
   {
@@ -45,7 +46,11 @@ const FAQ_DATA = [
 
 export default function InteractiveFaq() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [openIndices, setOpenIndices] = useState([0]); // First item open by default
+  const [openIndices, setOpenIndices] = useState([0]);
+  const cms = useCms();
+  const questions = Array.isArray(cms?.faqs)
+    ? cms.faqs.map((item) => ({ q: item.question, a: item.answer, category: 'general' }))
+    : FAQ_DATA;
 
   const toggleItem = (idx) => {
     setOpenIndices((prev) =>
@@ -53,7 +58,7 @@ export default function InteractiveFaq() {
     );
   };
 
-  const filteredFaqs = FAQ_DATA.filter((item) => {
+  const filteredFaqs = questions.filter((item) => {
     return (
       searchTerm.trim() === '' ||
       item.q.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -169,6 +174,15 @@ export default function InteractiveFaq() {
                   boxShadow: isOpen ? '0 8px 25px rgba(0, 0, 0, 0.15), 0 0 15px rgba(255, 107, 0, 0.15)' : 'none',
                 }}
                 onClick={() => toggleItem(idx)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggleItem(idx);
+                  }
+                }}
+                aria-expanded={isOpen}
               >
                 <div
                   className="faq-q"

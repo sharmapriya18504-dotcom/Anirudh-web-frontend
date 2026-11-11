@@ -6,7 +6,7 @@ export const BLOGS = [
     category: 'Local SEO',
     date: 'Oct 15, 2026',
     readTime: '7 min read',
-    image: 'https://images.unsplash.com/photo-1572044162444-ad60f128bde7?auto=format&fit=crop&q=80&w=800',
+    image: '/images/service-local.jpg',
     excerpt: 'Dominating Google Maps in Gomti Nagar, Hazratganj, and Aliganj is the single fastest way to get local customers calling your business. Here is my step-by-step local ranking blueprint.',
     content: `
       <h2>Why Google Maps Matters Most for Lucknow Businesses</h2>
@@ -39,7 +39,7 @@ export const BLOGS = [
     category: 'Google Business',
     date: 'Oct 22, 2026',
     readTime: '8 min read',
-    image: 'https://images.unsplash.com/photo-1557838923-2985c318be48?auto=format&fit=crop&q=80&w=800',
+    image: '/images/service-seo.jpg',
     excerpt: 'Step-by-step instructions on setting up, verifying, and optimizing your Google Business Profile without getting suspended. Essential for every growing business in India.',
     content: `
       <h2>Setting Up Your Google Business Profile the Right Way</h2>
@@ -69,7 +69,7 @@ export const BLOGS = [
     category: 'Pricing',
     date: 'Oct 28, 2026',
     readTime: '9 min read',
-    image: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=800',
+    image: '/images/service-growth.jpg',
     excerpt: 'Understand what professional SEO actually costs in India, why ₹5,000 packages do more harm than good, and how to evaluate realistic ROI for your business.',
     content: `
       <h2>The Real Truth About SEO Pricing in India</h2>
@@ -100,7 +100,7 @@ export const BLOGS = [
     category: 'Healthcare',
     date: 'Nov 01, 2026',
     readTime: '6 min read',
-    image: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&q=80&w=800',
+    image: '/images/case-clinic.jpg',
     excerpt: 'How doctors and private clinic owners can ethically dominate Google Maps and organic search to keep their appointment calendars full.',
     content: `
       <h2>How Patients Search for Healthcare in 2026</h2>
@@ -130,7 +130,7 @@ export const BLOGS = [
     category: 'Education',
     date: 'Nov 02, 2026',
     readTime: '7 min read',
-    image: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&q=80&w=800',
+    image: '/images/case-coaching.jpg',
     excerpt: 'Stop relying solely on newspaper print ads and flyers. How coaching institutes in Hazratganj, Aliganj, and Kakadeo generate consistent student admissions online.',
     content: `
       <h2>The Admission Search Cycle in Uttar Pradesh</h2>
@@ -157,7 +157,7 @@ export const BLOGS = [
     category: 'Paid Advertising',
     date: 'Nov 03, 2026',
     readTime: '8 min read',
-    image: 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?auto=format&fit=crop&q=80&w=800',
+    image: '/images/service-ads.jpg',
     excerpt: 'A direct comparison of Facebook/Instagram Ads vs Google Search Ads. Discover where your advertising budget produces the highest return in 2026.',
     content: `
       <h2>Intent vs Awareness: The Core Difference</h2>
@@ -184,7 +184,7 @@ export const BLOGS = [
     category: 'Web Development',
     date: 'Nov 03, 2026',
     readTime: '6 min read',
-    image: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&q=80&w=800',
+    image: '/images/service-web.jpg',
     excerpt: 'Is your website getting traffic but zero phone calls? Here are the 7 design and conversion mistakes that drive potential customers away.',
     content: `
       <h2>Why Traffic Without Conversions is a Waste of Money</h2>
@@ -214,7 +214,7 @@ export const BLOGS = [
     category: 'Manufacturing',
     date: 'Nov 04, 2026',
     readTime: '7 min read',
-    image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=800',
+    image: '/images/case-textile.jpg',
     excerpt: 'How industrial suppliers, machinery makers, and leather exporters in Kanpur can capture pan-India B2B procurement searches on Google.',
     content: `
       <h2>The Digital Shift in Kanpur's Industrial Corridor</h2>
@@ -241,7 +241,7 @@ export const BLOGS = [
     category: 'Consulting',
     date: 'Nov 04, 2026',
     readTime: '8 min read',
-    image: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=800',
+    image: '/images/service-social.jpg',
     excerpt: 'How to separate genuine SEO specialists from middlemen and spam agencies. Key interview questions to protect your domain and marketing budget.',
     content: `
       <h2>Working with an Expert Directly vs a Big Agency</h2>
@@ -269,7 +269,7 @@ export const BLOGS = [
     category: 'SEO Strategy',
     date: 'Nov 05, 2026',
     readTime: '6 min read',
-    image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=800',
+    image: '/images/service-seo.jpg',
     excerpt: 'The honest truth about Google ranking timelines. Why anyone promising #1 rankings in 15 days is lying, and what honest 3 to 6-month progression looks like.',
     content: `
       <h2>The Honest Reality of Google Search Rankings</h2>

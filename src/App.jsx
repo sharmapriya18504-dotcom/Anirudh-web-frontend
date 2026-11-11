@@ -1,5 +1,5 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import Preloader from './components/Preloader.jsx';
@@ -38,10 +38,22 @@ import SeoConsultantPage from './pages/SeoConsultantPage.jsx';
 import WhyChooseUsPage from './pages/WhyChooseUsPage.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import TestimonialsPage from './pages/TestimonialsPage.jsx';
+import AdminApp from './admin/AdminApp.jsx';
+import { CmsProvider } from './cms/CmsContext.jsx';
 
 function AppContent() {
   const { refreshKey } = useLoader();
+  const { pathname } = useLocation();
+  const isBlogPost = pathname === '/blog-post';
+  const isAdmin = pathname.startsWith('/admin');
   useSiteInteractions(refreshKey);
+
+  useEffect(() => {
+    document.body.classList.toggle('is-blog-post', isBlogPost);
+    return () => document.body.classList.remove('is-blog-post');
+  }, [isBlogPost]);
+
+  if (isAdmin) return <AdminApp />;
 
   return (
     <div className="site-root">
@@ -95,7 +107,7 @@ function AppContent() {
         </Routes>
       </main>
 
-      <Footer />
+      {!isBlogPost && <Footer />}
       <FloatingWhatsApp />
       <BackToTop />
     </div>
@@ -105,7 +117,9 @@ function AppContent() {
 export default function App() {
   return (
     <LoaderProvider>
-      <AppContent />
+      <CmsProvider>
+        <AppContent />
+      </CmsProvider>
     </LoaderProvider>
   );
 }

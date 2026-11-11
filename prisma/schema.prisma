@@ -1,0 +1,440 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// About text, experience, and social links. Table: about_content.
+model Profile {
+  id          Int       @id @db.TinyInt
+  heading     String?   @db.VarChar(255)
+  description String?   @db.MediumText
+  image       String?   @db.VarChar(500)
+  bullets     Json?
+  experience  String?   @db.VarChar(255)
+  location    String?   @db.VarChar(255)
+  socials     Json?
+  updatedAt   DateTime? @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("about_content")
+}
+
+model ActivityLog {
+  id        Int       @id @default(autoincrement())
+  adminId   Int?      @map("admin_id")
+  action    String    @db.VarChar(80)
+  entity    String    @db.VarChar(80)
+  entityId  String?   @map("entity_id") @db.VarChar(80)
+  detail    String?   @db.VarChar(500)
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
+  admin     Admin?    @relation(fields: [adminId], references: [id], onUpdate: NoAction, map: "activity_logs_ibfk_1")
+
+  @@index([adminId], map: "admin_id")
+  @@index([createdAt], map: "idx_activity_created")
+  @@map("activity_logs")
+}
+
+model Admin {
+  id             Int             @id @default(autoincrement())
+  email          String          @unique(map: "email") @db.VarChar(190)
+  passwordHash   String          @map("password_hash") @db.VarChar(255)
+  createdAt      DateTime?       @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime?       @default(now()) @map("updated_at") @db.Timestamp(0)
+  activityLogs   ActivityLog[]
+  passwordResets PasswordReset[]
+
+  @@map("admins")
+}
+
+model AppearanceSetting {
+  id           Int       @id @db.TinyInt
+  accent       String    @default("#FF6B00") @db.VarChar(20)
+  logo         String?   @db.VarChar(500)
+  favicon      String?   @db.VarChar(500)
+  lightBg      String?   @map("light_bg") @db.VarChar(20)
+  darkBg       String?   @map("dark_bg") @db.VarChar(20)
+  font         String?   @db.VarChar(80)
+  buttonRadius String?   @map("button_radius") @db.VarChar(20)
+  updatedAt    DateTime? @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("appearance_settings")
+}
+
+model Category {
+  id    Int        @id @default(autoincrement())
+  name  String     @unique(map: "name") @db.VarChar(120)
+  slug  String     @unique(map: "slug") @db.VarChar(120)
+  posts BlogPost[]
+
+  @@map("blog_categories")
+}
+
+model BlogPostTag {
+  postId Int      @map("post_id")
+  tagId  Int      @map("tag_id")
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "blog_post_tags_ibfk_1")
+  tag    Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "blog_post_tags_ibfk_2")
+
+  @@id([postId, tagId])
+  @@index([tagId], map: "tag_id")
+  @@map("blog_post_tags")
+}
+
+model BlogPost {
+  id             Int               @id @default(autoincrement())
+  title          String            @db.VarChar(255)
+  slug           String            @unique(map: "slug") @db.VarChar(190)
+  excerpt        String?           @db.Text
+  content        String?           @db.MediumText
+  image          String?           @db.VarChar(500)
+  imageAlt       String?           @map("image_alt") @db.VarChar(255)
+  author         String?           @db.VarChar(120)
+  categoryId     Int?              @map("category_id")
+  readingTime    String?           @map("reading_time") @db.VarChar(40)
+  displayDate    String?           @map("display_date") @db.VarChar(40)
+  tocEnabled     Boolean           @default(true) @map("toc_enabled")
+  tocOverrides   Json?             @map("toc_overrides")
+  seoTitle       String?           @map("seo_title") @db.VarChar(180)
+  seoDescription String?           @map("seo_description") @db.VarChar(300)
+  canonicalUrl   String?           @map("canonical_url") @db.VarChar(500)
+  ogImage        String?           @map("og_image") @db.VarChar(500)
+  status         blog_posts_status @default(draft)
+  publishAt      DateTime?         @map("publish_at") @db.DateTime(0)
+  createdAt      DateTime?         @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime?         @default(now()) @map("updated_at") @db.Timestamp(0)
+  tags           BlogPostTag[]
+  category       Category?         @relation(fields: [categoryId], references: [id], onUpdate: NoAction, map: "blog_posts_ibfk_1")
+
+  @@index([categoryId], map: "category_id")
+  @@map("blog_posts")
+}
+
+model Tag {
+  id    Int           @id @default(autoincrement())
+  name  String        @unique(map: "name") @db.VarChar(80)
+  slug  String        @unique(map: "slug") @db.VarChar(80)
+  posts BlogPostTag[]
+
+  @@map("blog_tags")
+}
+
+model Project {
+  id             Int                 @id @default(autoincrement())
+  slug           String              @unique(map: "slug") @db.VarChar(180)
+  projectName    String              @map("project_name") @db.VarChar(180)
+  clientName     String?             @map("client_name") @db.VarChar(180)
+  category       String?             @db.VarChar(120)
+  location       String?             @db.VarChar(120)
+  thumbnail      String?             @db.VarChar(500)
+  description    String?             @db.Text
+  challenge      String?             @db.Text
+  strategy       String?             @db.Text
+  implementation String?             @db.Text
+  results        String?             @db.Text
+  metrics        Json?
+  projectUrl     String?             @map("project_url") @db.VarChar(500)
+  featured       Boolean             @default(false)
+  sortOrder      Int                 @default(0) @map("sort_order")
+  status         case_studies_status @default(published)
+  createdAt      DateTime?           @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime?           @default(now()) @map("updated_at") @db.Timestamp(0)
+  images         ProjectImage[]
+
+  @@map("case_studies")
+}
+
+model ProjectImage {
+  id           Int     @id @default(autoincrement())
+  caseStudyId  Int     @map("case_study_id")
+  url          String  @db.VarChar(500)
+  altText      String? @map("alt_text") @db.VarChar(255)
+  sortOrder    Int     @default(0) @map("sort_order")
+  project      Project @relation(fields: [caseStudyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "case_study_images_ibfk_1")
+
+  @@index([caseStudyId], map: "case_study_id")
+  @@map("case_study_images")
+}
+
+model ContactEnquiry {
+  id        Int                      @id @default(autoincrement())
+  name      String                   @db.VarChar(120)
+  phone     String                   @db.VarChar(40)
+  email     String?                  @db.VarChar(190)
+  website   String?                  @db.VarChar(255)
+  service   String?                  @db.VarChar(120)
+  message   String?                  @db.Text
+  status    contact_enquiries_status @default(new)
+  notes     String?                  @db.Text
+  createdAt DateTime?                @default(now()) @map("created_at") @db.Timestamp(0)
+
+  @@index([createdAt], map: "idx_enquiry_created")
+  @@index([status], map: "idx_enquiry_status")
+  @@map("contact_enquiries")
+}
+
+/// Phone, email, WhatsApp, and location. Part of the website settings.
+model ContactSetting {
+  id         Int       @id @db.TinyInt
+  phone      String?   @db.VarChar(40)
+  email      String?   @db.VarChar(190)
+  whatsapp   String?   @db.VarChar(40)
+  location   String?   @db.Text
+  hours      String?   @db.VarChar(180)
+  socials    Json?
+  formLabels Json?     @map("form_labels")
+  ctaText    String?   @map("cta_text") @db.VarChar(180)
+  updatedAt  DateTime? @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("contact_settings")
+}
+
+model Faq {
+  id        Int     @id @default(autoincrement())
+  question  String  @db.VarChar(300)
+  answer    String  @db.Text
+  sortOrder Int     @default(0) @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+
+  @@map("faqs")
+}
+
+/// Footer copy. Part of the website settings.
+model FooterSetting {
+  id        Int       @id @db.TinyInt
+  aboutText String?   @map("about_text") @db.Text
+  copyright String?   @db.VarChar(255)
+  socials   Json?
+  columns   Json?
+  updatedAt DateTime? @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("footer_settings")
+}
+
+/// Hero copy and the portrait path. Kept separate from Profile so the existing row is not moved.
+model Hero {
+  id              Int       @id @db.TinyInt
+  eyebrow         String?   @db.VarChar(180)
+  heading         String?   @db.VarChar(255)
+  highlight       String?   @db.VarChar(255)
+  description     String?   @db.MediumText
+  portrait        String?   @db.VarChar(500)
+  backgroundImage String?   @map("background_image") @db.VarChar(500)
+  ctaText         String?   @map("cta_text") @db.VarChar(120)
+  ctaUrl          String?   @map("cta_url") @db.VarChar(500)
+  secondaryText   String?   @map("secondary_text") @db.VarChar(120)
+  secondaryUrl    String?   @map("secondary_url") @db.VarChar(500)
+  socials         Json?
+  expertise       Json?
+  updatedAt       DateTime? @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("hero_content")
+}
+
+model InteractionSetting {
+  id                Int       @id @db.TinyInt
+  animationsEnabled Boolean   @default(true) @map("animations_enabled")
+  animationStyle    String    @default("soft") @map("animation_style") @db.VarChar(40)
+  intensity         String    @default("normal") @db.VarChar(20)
+  hoverEnabled      Boolean   @default(true) @map("hover_enabled")
+  scrollReveal      Boolean   @default(true) @map("scroll_reveal")
+  soundEnabled      Boolean   @default(true) @map("sound_enabled")
+  soundVolume       Decimal   @default(1.00) @map("sound_volume") @db.Decimal(4, 2)
+  soundUrl          String?   @map("sound_url") @db.VarChar(500)
+  updatedAt         DateTime? @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("interaction_settings")
+}
+
+model Media {
+  id        Int       @id @default(autoincrement())
+  fileName            String    @map("file_name") @db.VarChar(255)
+  url                 String    @db.VarChar(1000)
+  cloudinaryPublicId  String?   @map("cloudinary_public_id") @db.VarChar(255)
+  altText             String?   @map("alt_text") @db.VarChar(255)
+  folder    String    @default("general") @db.VarChar(120)
+  mime      String?   @db.VarChar(80)
+  bytes     Int?
+  width     Int?
+  height    Int?
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
+
+  @@map("media")
+}
+
+model NavigationItem {
+  id        Int              @id @default(autoincrement())
+  label     String           @db.VarChar(120)
+  url       String           @db.VarChar(500)
+  icon      String?          @db.VarChar(80)
+  parentId  Int?             @map("parent_id")
+  sortOrder Int              @default(0) @map("sort_order")
+  isVisible Boolean          @default(true) @map("is_visible")
+  parent    NavigationItem?  @relation("NavigationChildren", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "navigation_items_ibfk_1")
+  children  NavigationItem[] @relation("NavigationChildren")
+
+  @@index([parentId], map: "parent_id")
+  @@map("navigation_items")
+}
+
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  adminId   Int       @map("admin_id")
+  tokenHash String    @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(0)
+  usedAt    DateTime? @map("used_at") @db.DateTime(0)
+  admin     Admin     @relation(fields: [adminId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "password_resets_ibfk_1")
+
+  @@index([adminId], map: "admin_id")
+  @@map("password_resets")
+}
+
+model PricingFeature {
+  id        Int         @id @default(autoincrement())
+  planId    Int         @map("plan_id")
+  feature   String      @db.VarChar(255)
+  included  Boolean     @default(true)
+  sortOrder Int         @default(0) @map("sort_order")
+  plan      PricingPlan @relation(fields: [planId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pricing_features_ibfk_1")
+
+  @@index([planId], map: "plan_id")
+  @@map("pricing_features")
+}
+
+model PricingPlan {
+  id          Int                  @id @default(autoincrement())
+  name        String               @db.VarChar(120)
+  slug        String               @unique(map: "slug") @db.VarChar(120)
+  price       String               @db.VarChar(40)
+  period      String?              @db.VarChar(40)
+  description String?              @db.Text
+  ctaLabel    String?              @map("cta_label") @db.VarChar(120)
+  ctaUrl      String?              @map("cta_url") @db.VarChar(500)
+  featured    Boolean              @default(false)
+  sortOrder   Int                  @default(0) @map("sort_order")
+  status      pricing_plans_status @default(published)
+  createdAt   DateTime?            @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime?            @default(now()) @map("updated_at") @db.Timestamp(0)
+  features    PricingFeature[]
+
+  @@map("pricing_plans")
+}
+
+model ProcessStep {
+  id           Int     @id @default(autoincrement())
+  stepLabel    String? @map("step_label") @db.VarChar(20)
+  title        String  @db.VarChar(180)
+  subtitle     String? @db.VarChar(255)
+  description  String? @db.Text
+  deliverables Json?
+  icon         String? @db.VarChar(80)
+  sortOrder    Int     @default(0) @map("sort_order")
+  isActive     Boolean @default(true) @map("is_active")
+
+  @@map("process_steps")
+}
+
+/// Per-page SEO defaults. Part of the website settings.
+model SeoPage {
+  path          String    @id @db.VarChar(190)
+  title         String?   @db.VarChar(180)
+  description   String?   @db.VarChar(300)
+  canonical     String?   @db.VarChar(500)
+  ogTitle       String?   @map("og_title") @db.VarChar(180)
+  ogDescription String?   @map("og_description") @db.VarChar(300)
+  ogImage       String?   @map("og_image") @db.VarChar(500)
+  robots        String    @default("index,follow") @db.VarChar(40)
+  updatedAt     DateTime? @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("seo_pages")
+}
+
+model Service {
+  id             Int             @id @default(autoincrement())
+  title          String          @db.VarChar(180)
+  slug           String          @unique(map: "slug") @db.VarChar(180)
+  summary        String?         @db.VarChar(500)
+  description    String?         @db.Text
+  details        Json?
+  image          String?         @db.VarChar(500)
+  icon           String?         @db.VarChar(80)
+  badge          String?         @db.VarChar(80)
+  tag            String?         @db.VarChar(80)
+  linkUrl        String?         @map("link_url") @db.VarChar(500)
+  pills          Json?
+  seoTitle       String?         @map("seo_title") @db.VarChar(180)
+  seoDescription String?         @map("seo_description") @db.VarChar(300)
+  sortOrder      Int             @default(0) @map("sort_order")
+  status         services_status @default(published)
+  createdAt      DateTime?       @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime?       @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("services")
+}
+
+model Skill {
+  id         Int     @id @default(autoincrement())
+  name       String  @db.VarChar(120)
+  levelLabel String? @map("level_label") @db.VarChar(80)
+  percentage Int?    @db.UnsignedTinyInt
+  sortOrder  Int     @default(0) @map("sort_order")
+  isActive   Boolean @default(true) @map("is_active")
+
+  @@map("skills")
+}
+
+model Testimonial {
+  id          Int                 @id @default(autoincrement())
+  clientName  String              @map("client_name") @db.VarChar(120)
+  designation String?             @db.VarChar(160)
+  city        String?             @db.VarChar(120)
+  photo       String?             @db.VarChar(500)
+  review      String              @db.Text
+  rating      Int?                @db.UnsignedTinyInt
+  sortOrder   Int                 @default(0) @map("sort_order")
+  status      testimonials_status @default(published)
+  createdAt   DateTime?           @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime?           @default(now()) @map("updated_at") @db.Timestamp(0)
+
+  @@map("testimonials")
+}
+
+enum contact_enquiries_status {
+  new
+  read
+  in_progress
+  closed
+}
+
+enum testimonials_status {
+  draft
+  published
+  unpublished
+}
+
+enum pricing_plans_status {
+  draft
+  published
+  unpublished
+}
+
+enum services_status {
+  draft
+  published
+  unpublished
+}
+
+enum case_studies_status {
+  draft
+  published
+  unpublished
+}
+
+enum blog_posts_status {
+  draft
+  published
+  unpublished
+  scheduled
+}
