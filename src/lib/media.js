@@ -1,6 +1,6 @@
 import { prisma } from './prisma.js';
 import { recordActivity } from './content.js';
-import { destroyCloudinary, uploadToCloudinary } from './cloudinary.js';
+import { cloudinaryConfigError, cloudinaryConfigured, destroyCloudinary, uploadToCloudinary } from './cloudinary.js';
 
 function fail(status, message) {
   const error = new Error(message);
@@ -58,21 +58,26 @@ async function readUpload(form) {
 
 export async function createMedia(admin, form) {
   const uploaded = await uploadToCloudinary(await readUpload(form), text(form.get('folder'), 120) || 'anirudh-kumar');
-  const row = await prisma.media.create({
-    data: {
-      fileName: text(form.get('file_name'), 255) || uploaded.fileName,
-      url: uploaded.url,
-      cloudinaryPublicId: uploaded.publicId,
-      altText: text(form.get('alt_text'), 255),
-      folder: text(form.get('folder'), 120) || 'general',
-      mime: uploaded.mime,
-      bytes: uploaded.bytes,
-      width: uploaded.width,
-      height: uploaded.height,
-    },
-  });
-  await recordActivity(admin, 'upload', 'media', row.id, row.url);
-  return presentMedia(row);
+  try {
+    const row = await prisma.media.create({
+      data: {
+        fileName: text(form.get('file_name'), 255) || uploaded.fileName,
+        url: uploaded.url,
+        cloudinaryPublicId: uploaded.publicId,
+        altText: text(form.get('alt_text'), 255),
+        folder: text(form.get('folder'), 120) || 'general',
+        mime: uploaded.mime,
+        bytes: uploaded.bytes,
+        width: uploaded.width,
+        height: uploaded.height,
+      },
+    });
+    await recordActivity(admin, 'upload', 'media', row.id, row.url);
+    return presentMedia(row);
+  } catch (error) {
+    await destroyCloudinary(uploaded.publicId);
+    throw error;
+  }
 }
 
 export async function updateMedia(admin, id, body) {
@@ -138,8 +143,12 @@ export async function deleteMedia(admin, id, confirm) {
   if (used > 0 && confirm !== '1') {
     fail(409, 'This image is used by site content. Delete again to confirm.');
   }
+  if (current.cloudinaryPublicId) {
+    if (!cloudinaryConfigured()) fail(503, cloudinaryConfigError());
+    const removed = await destroyCloudinary(current.cloudinaryPublicId);
+    if (!removed) fail(502, 'The image host did not delete the file, so the library record was kept.');
+  }
   await prisma.media.delete({ where: { id } });
-  if (current.cloudinaryPublicId) await destroyCloudinary(current.cloudinaryPublicId);
   await recordActivity(admin, 'delete', 'media', id, current.url);
   return { ok: true };
 }

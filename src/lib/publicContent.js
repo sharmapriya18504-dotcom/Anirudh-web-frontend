@@ -1,10 +1,9 @@
 import { prisma } from './prisma.js';
+import { sanitizeRichText } from './sanitizeHtml.js';
 
 function html(value) {
   if (!value) return value;
-  return String(value)
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, '');
+  return sanitizeRichText(value) || '';
 }
 
 function publishedPostWhere(now = new Date()) {

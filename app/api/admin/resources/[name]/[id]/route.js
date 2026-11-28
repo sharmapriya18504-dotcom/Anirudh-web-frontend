@@ -1,4 +1,4 @@
-import { assertCsrf, jsonError, requireAdmin } from '../../../../../../src/lib/adminAuth.js';
+import { guardAdminWrite, jsonError } from '../../../../../../src/lib/adminAuth.js';
 import { deleteSection, updateSection } from '../../../../../../src/lib/content.js';
 
 export const runtime = 'nodejs';
@@ -14,10 +14,10 @@ function numberId(params) {
   return id;
 }
 
-export async function PUT(request, { params }) {
+export async function PUT(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     const body = await request.json().catch(() => ({}));
     return Response.json(await updateSection(admin, params.name, numberId(params), body));
   } catch (error) {
@@ -25,10 +25,10 @@ export async function PUT(request, { params }) {
   }
 }
 
-export async function DELETE(request, { params }) {
+export async function DELETE(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     return Response.json(await deleteSection(admin, params.name, numberId(params)));
   } catch (error) {
     return jsonError(error);

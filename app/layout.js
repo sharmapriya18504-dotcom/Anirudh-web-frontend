@@ -3,6 +3,7 @@ import Script from 'next/script';
 import SiteShell from '../src/site/SiteShell.jsx';
 import { SITE } from '../src/site/seo.js';
 import { getPublicContent } from '../src/lib/publicContent.js';
+import { jsonLd } from '../src/lib/sanitizeHtml.js';
 import '../src/index.css';
 
 const themeScript = `(function () {
@@ -15,6 +16,12 @@ const themeScript = `(function () {
     } else {
       var savedTheme = localStorage.getItem('theme') || 'light';
       document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+    var path = location.pathname || '';
+    if (path === '/admin' || path.indexOf('/admin/') === 0) {
+      var adminTheme = localStorage.getItem('ak_admin_theme');
+      if (adminTheme !== 'light' && adminTheme !== 'dark') adminTheme = 'dark';
+      document.documentElement.setAttribute('data-admin-theme', adminTheme);
     }
   } catch (e) {}
 })();`;
@@ -103,7 +110,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body>
         <Script id="theme-init" strategy="beforeInteractive">{themeScript}</Script>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
         <SiteShell initial={initial}>{children}</SiteShell>
       </body>
     </html>

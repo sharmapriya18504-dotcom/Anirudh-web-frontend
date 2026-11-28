@@ -1,4 +1,4 @@
-import { assertCsrf, jsonError, requireAdmin } from '../../../../../src/lib/adminAuth.js';
+import { guardAdminWrite, jsonError, requireAdmin } from '../../../../../src/lib/adminAuth.js';
 import { getHero, getProfile, saveHero, saveProfile } from '../../../../../src/lib/content.js';
 
 export const runtime = 'nodejs';
@@ -7,8 +7,9 @@ export const dynamic = 'force-dynamic';
 const reads = { profile: getProfile, hero: getHero };
 const saves = { profile: saveProfile, hero: saveHero };
 
-export async function GET(_request, { params }) {
+export async function GET(_request, context) {
   try {
+    const params = await context.params;
     await requireAdmin();
     const read = reads[params.name];
     if (!read) return Response.json({ error: 'Unknown section.' }, { status: 404 });
@@ -18,10 +19,10 @@ export async function GET(_request, { params }) {
   }
 }
 
-export async function PUT(request, { params }) {
+export async function PUT(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     const save = saves[params.name];
     if (!save) return Response.json({ error: 'Unknown section.' }, { status: 404 });
     const body = await request.json().catch(() => ({}));

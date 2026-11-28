@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 
 dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '../.env') });
 
-const base = 'http://127.0.0.1:3020';
+const base = 'http://127.0.0.1:3023';
 
 function setCookies(response) {
   return typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
@@ -26,18 +26,22 @@ function applyCookies(current, response) {
 const anon = await fetch(`${base}/api/admin/me`);
 const bad = await fetch(`${base}/api/admin/login`, {
   method: 'POST',
-  headers: { 'content-type': 'application/json' },
+  headers: { 'content-type': 'application/json', origin: base },
   body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: 'wrong-password' }),
 });
 const good = await fetch(`${base}/api/admin/login`, {
   method: 'POST',
-  headers: { 'content-type': 'application/json' },
+  headers: { 'content-type': 'application/json', origin: base },
   body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }),
 });
 const jar = applyCookies('', good);
+const csrf = decodeURIComponent((jar.match(/(?:^|; )ak_csrf=([^;]+)/) || [])[1] || '');
 const me = await fetch(`${base}/api/admin/me`, { headers: { cookie: jar } });
 const meBody = await me.json().catch(() => ({}));
-const out = await fetch(`${base}/api/admin/logout`, { method: 'POST', headers: { cookie: jar } });
+const out = await fetch(`${base}/api/admin/logout`, {
+  method: 'POST',
+  headers: { cookie: jar, origin: base, 'x-csrf-token': csrf },
+});
 const afterJar = applyCookies(jar, out);
 const after = await fetch(`${base}/api/admin/me`, { headers: { cookie: afterJar } });
 const setCookieList = setCookies(good);

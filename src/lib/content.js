@@ -1,4 +1,5 @@
 import { prisma } from './prisma.js';
+import { sanitizeRichText } from './sanitizeHtml.js';
 
 function fail(status, message) {
   const error = new Error(message);
@@ -13,12 +14,7 @@ function text(value, max = 500) {
 }
 
 function richText(value, max = 200000) {
-  if (value == null) return null;
-  return String(value)
-    .replace(/\u0000/g, '')
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, '')
-    .slice(0, max);
+  return sanitizeRichText(value, max);
 }
 
 function slugify(value) {
@@ -349,6 +345,20 @@ function testimonialData(body, current = {}) {
   };
 }
 
+function testimonialRow(row) {
+  return {
+    id: row.id,
+    client_name: row.clientName,
+    designation: row.designation,
+    city: row.city,
+    photo: row.photo,
+    review: row.review,
+    rating: row.rating,
+    sort_order: row.sortOrder,
+    status: row.status,
+  };
+}
+
 export function listTestimonials() {
   return prisma.testimonial.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
 }
@@ -394,13 +404,14 @@ function enquiryData(body) {
 
 export function listEnquiries(filters = {}) {
   const where = {};
-  if (['new', 'read', 'in_progress', 'closed'].includes(filters.status)) where.status = filters.status;
+  if (['new', 'read', 'in_progress', 'replied', 'closed'].includes(filters.status)) where.status = filters.status;
   const q = text(filters.q, 80);
   if (q) {
     where.OR = [
       { name: { contains: q } },
       { phone: { contains: q } },
       { email: { contains: q } },
+      { service: { contains: q } },
       { message: { contains: q } },
     ];
   }
@@ -422,7 +433,7 @@ export async function createPublicEnquiry(body) {
 export async function updateEnquiry(admin, id, body) {
   const current = await prisma.contactEnquiry.findUnique({ where: { id } });
   if (!current) fail(404, 'Enquiry not found.');
-  const status = oneOf(pick(body, 'status'), ['new', 'read', 'in_progress', 'closed'], current.status);
+  const status = oneOf(pick(body, 'status'), ['new', 'read', 'in_progress', 'replied', 'closed'], current.status);
   const data = { status };
   if (pick(body, 'notes') !== undefined) data.notes = text(pick(body, 'notes'), 5000);
   const row = await prisma.contactEnquiry.update({ where: { id }, data });
@@ -529,6 +540,25 @@ const settings = {
       };
       const row = await prisma.appearanceSetting.update({ where: { id: 1 }, data });
       await recordActivity(admin, 'update', 'appearance_settings', 1, null);
+      return row;
+    },
+  },
+  interaction: {
+    read: () => prisma.interactionSetting.findUnique({ where: { id: 1 } }),
+    async save(admin, body) {
+      const volume = Number(pick(body, 'soundVolume', 'sound_volume'));
+      const data = {
+        animationsEnabled: Boolean(pick(body, 'animationsEnabled', 'animations_enabled')),
+        animationStyle: oneOf(pick(body, 'animationStyle', 'animation_style'), ['soft', 'none'], 'soft'),
+        intensity: oneOf(pick(body, 'intensity'), ['low', 'normal'], 'normal'),
+        hoverEnabled: Boolean(pick(body, 'hoverEnabled', 'hover_enabled')),
+        scrollReveal: Boolean(pick(body, 'scrollReveal', 'scroll_reveal')),
+        soundEnabled: Boolean(pick(body, 'soundEnabled', 'sound_enabled')),
+        soundVolume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1,
+        soundUrl: text(pick(body, 'soundUrl', 'sound_url'), 500),
+      };
+      const row = await prisma.interactionSetting.update({ where: { id: 1 }, data });
+      await recordActivity(admin, 'update', 'interaction_settings', 1, null);
       return row;
     },
   },
@@ -860,6 +890,16 @@ const sections = {
       return { ok: true };
     },
   },
+  testimonials: {
+    list: async () => (await listTestimonials()).map(testimonialRow),
+    async create(admin, body) {
+      return testimonialRow(await createTestimonial(admin, body));
+    },
+    async update(admin, id, body) {
+      return testimonialRow(await updateTestimonial(admin, id, body));
+    },
+    remove: (admin, id) => deleteTestimonial(admin, id),
+  },
   navigation: {
     list: () => prisma.navigationItem.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }).then((rows) => rows.map(navRow)),
     async create(admin, body) {
@@ -917,6 +957,7 @@ export async function reorderSection(admin, name, ids) {
       if (name === 'skills') await prisma.skill.update({ where: { id: clean[index] }, data: { sortOrder: index + 1 } });
       if (name === 'steps') await prisma.processStep.update({ where: { id: clean[index] }, data: { sortOrder: index + 1 } });
       if (name === 'faqs') await prisma.faq.update({ where: { id: clean[index] }, data: { sortOrder: index + 1 } });
+      if (name === 'testimonials') await prisma.testimonial.update({ where: { id: clean[index] }, data: { sortOrder: index + 1 } });
       if (name === 'navigation') await prisma.navigationItem.update({ where: { id: clean[index] }, data: { sortOrder: index + 1 } });
     } catch (error) {
       if (error.code === 'P2025') fail(404, 'One of the items no longer exists.');
@@ -964,15 +1005,73 @@ export async function deletePricing(admin, id) {
   return { ok: true };
 }
 
+function statusCounts(rows, statuses) {
+  const counts = new Map(rows.map((row) => [row.status, row._count._all]));
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  if (total === 0) return [];
+  return statuses.map((status) => ({ status, count: counts.get(status) || 0 }));
+}
+
+const contentStatuses = ['draft', 'published', 'unpublished'];
+const postStatuses = [...contentStatuses, 'scheduled'];
+const enquiryStatuses = ['new', 'read', 'in_progress', 'replied', 'closed'];
+
 export async function dashboard() {
-  const [posts, published, drafts, projects, services, enquiries, activity] = await Promise.all([
+  const [posts, published, drafts, projects, services, testimonials, enquiries, newEnquiries, messages, activity, postStatus, serviceStatus, projectStatus, testimonialStatus, enquiryStatus, enquiryDates] = await Promise.all([
     prisma.blogPost.count(),
     prisma.blogPost.count({ where: { status: 'published' } }),
     prisma.blogPost.count({ where: { status: 'draft' } }),
     prisma.project.count(),
     prisma.service.count(),
+    prisma.testimonial.count(),
     prisma.contactEnquiry.count(),
-    prisma.activityLog.findMany({ orderBy: { id: 'desc' }, take: 8, include: { admin: { select: { email: true } } } }),
+    prisma.contactEnquiry.count({ where: { status: 'new' } }),
+    prisma.contactEnquiry.findMany({ orderBy: { id: 'desc' }, take: 5, select: { id: true, name: true, phone: true, status: true } }),
+    prisma.activityLog.findMany({
+      orderBy: { id: 'desc' },
+      take: 8,
+      select: { id: true, action: true, entity: true, detail: true, createdAt: true },
+    }),
+    prisma.blogPost.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.service.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.project.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.testimonial.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.contactEnquiry.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.contactEnquiry.findMany({ select: { createdAt: true }, orderBy: { createdAt: 'asc' } }),
   ]);
-  return { posts, published, drafts, projects, services, enquiries, activity };
+  const enquiriesByDate = [];
+  for (const row of enquiryDates) {
+    if (!row.createdAt) continue;
+    const day = row.createdAt.toISOString().slice(0, 10);
+    const current = enquiriesByDate.find((item) => item.date === day);
+    if (current) current.count += 1;
+    else enquiriesByDate.push({ date: day, count: 1 });
+  }
+  return {
+    posts, published, drafts, projects, services, enquiries, activity,
+    counts: {
+      posts,
+      published_posts: published,
+      draft_posts: drafts,
+      services,
+      case_studies: projects,
+      testimonials,
+      enquiries,
+      new_enquiries: newEnquiries,
+    },
+    messages,
+    charts: {
+      posts: statusCounts(postStatus, postStatuses),
+      services: statusCounts(serviceStatus, contentStatuses),
+      caseStudies: statusCounts(projectStatus, contentStatuses),
+      testimonials: statusCounts(testimonialStatus, contentStatuses),
+      enquiriesByStatus: statusCounts(enquiryStatus, enquiryStatuses),
+      enquiriesByDate,
+    },
+    unavailable: [
+      'Visitor counts are not tracked.',
+      'Revenue is not tracked.',
+      'Growth percentages are not tracked.',
+    ],
+  };
 }

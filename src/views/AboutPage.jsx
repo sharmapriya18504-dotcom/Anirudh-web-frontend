@@ -4,6 +4,7 @@ import React from 'react';
 import { Link } from '../lib/router.jsx';
 import TiltCard3D from '../components/TiltCard3D.jsx';
 import { mediaUrl, useCms } from '../cms/CmsContext.jsx';
+import { sanitizeRichText } from '../lib/sanitizeHtml.js';
 
 export default function AboutPage() {
   const cms = useCms();
@@ -36,7 +37,7 @@ export default function AboutPage() {
                 {about?.experience || 'Freelance SEO & Digital Marketing Consultant based in Lucknow, Uttar Pradesh.'}
               </p>
               {about?.description ? (
-                <div style={{ color: 'var(--text2)', fontSize: '1.02rem', lineHeight: 1.7, marginBottom: '20px' }} dangerouslySetInnerHTML={{ __html: about.description }} />
+                <div style={{ color: 'var(--text2)', fontSize: '1.02rem', lineHeight: 1.7, marginBottom: '20px' }} dangerouslySetInnerHTML={{ __html: sanitizeRichText(about.description) || '' }} />
               ) : (
               <p style={{ color: 'var(--text2)', fontSize: '1.02rem', lineHeight: 1.7, marginBottom: '20px' }}>
                 I help businesses get found on Google, Maps and social media, and turn that visibility into real enquiries and sales. I work remotely with clients across India and on-site in Lucknow, Kanpur and Noida.

@@ -1,13 +1,13 @@
-import { assertCsrf, jsonError, requireAdmin } from '../../../../../src/lib/adminAuth.js';
+import { guardAdminWrite, jsonError } from '../../../../../src/lib/adminAuth.js';
 import { deleteMedia, updateMedia } from '../../../../../src/lib/media.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function PUT(request, { params }) {
+export async function PUT(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     const id = Number(params.id);
     return Response.json(await updateMedia(admin, id, await request.json()));
   } catch (error) {
@@ -15,10 +15,10 @@ export async function PUT(request, { params }) {
   }
 }
 
-export async function DELETE(request, { params }) {
+export async function DELETE(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     const id = Number(params.id);
     const confirm = new URL(request.url).searchParams.get('confirm');
     return Response.json(await deleteMedia(admin, id, confirm));

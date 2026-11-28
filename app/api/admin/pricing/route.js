@@ -1,4 +1,4 @@
-import { assertCsrf, jsonError, requireAdmin } from '../../../../src/lib/adminAuth.js';
+import { guardAdminWrite, jsonError, requireAdmin } from '../../../../src/lib/adminAuth.js';
 import { createPricing, listPricing } from '../../../../src/lib/content.js';
 
 export const runtime = 'nodejs';
@@ -15,8 +15,7 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const admin = await guardAdminWrite(request);
     const body = await request.json().catch(() => ({}));
     return Response.json(await createPricing(admin, body), { status: 201 });
   } catch (error) {

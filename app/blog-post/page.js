@@ -2,12 +2,14 @@ import React from 'react';
 import BlogPostPage from '../../src/views/BlogPostPage.jsx';
 import { SITE, pageMeta } from '../../src/site/seo.js';
 import { publishedPostBySlug, safeCanonical } from '../../src/lib/publicContent.js';
+import { jsonLd } from '../../src/lib/sanitizeHtml.js';
 import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ searchParams }) {
-  const slug = searchParams?.post || '';
+  const query = await searchParams;
+  const slug = query?.post || '';
   const post = slug ? await publishedPostBySlug(slug) : null;
   if (!post) {
     return {
@@ -37,7 +39,8 @@ export async function generateMetadata({ searchParams }) {
 }
 
 export default async function Page({ searchParams }) {
-  const slug = searchParams?.post || '';
+  const query = await searchParams;
+  const slug = query?.post || '';
   const post = slug ? await publishedPostBySlug(slug) : null;
   if (slug && !post) notFound();
   const article = post ? {
@@ -53,7 +56,7 @@ export default async function Page({ searchParams }) {
 
   return (
     <>
-      {article ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article) }} /> : null}
+      {article ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(article) }} /> : null}
       <BlogPostPage slug={slug} />
     </>
   );

@@ -9,6 +9,7 @@ import InteractivePricing from '../components/InteractivePricing.jsx';
 import InteractiveFaq from '../components/InteractiveFaq.jsx';
 import SeoAuditModal from '../components/SeoAuditModal.jsx';
 import HeroAbstract3D from '../components/HeroAbstract3D.jsx';
+import { sanitizeRichText } from '../lib/sanitizeHtml.js';
 import InteractiveProcessTimeline from '../components/InteractiveProcessTimeline.jsx';
 import { useCms, mediaUrl } from '../cms/CmsContext.jsx';
 
@@ -211,7 +212,7 @@ export default function HomePage() {
               </motion.h1>
 
               {hero?.description ? (
-                <motion.p className="hero-desc" style={{ fontSize: '1.12rem', color: 'var(--text2)', lineHeight: 1.7, margin: '20px 0 32px', maxWidth: '560px' }} {...rise(0.16)} dangerouslySetInnerHTML={{ __html: hero.description }} />
+                <motion.p className="hero-desc" style={{ fontSize: '1.12rem', color: 'var(--text2)', lineHeight: 1.7, margin: '20px 0 32px', maxWidth: '560px' }} {...rise(0.16)} dangerouslySetInnerHTML={{ __html: sanitizeRichText(hero.description) || '' }} />
               ) : (
               <motion.p className="hero-desc" style={{ fontSize: '1.12rem', color: 'var(--text2)', lineHeight: 1.7, margin: '20px 0 32px', maxWidth: '560px' }} {...rise(0.16)}>
                 Hi, I'm <strong style={{ color: 'var(--text)' }}>Anirudh Kumar</strong>. I help businesses get found on <span style={{ color: 'var(--accent)', fontWeight: 600 }}>Google</span>, <span style={{ color: 'var(--accent)', fontWeight: 600 }}>Maps</span> and social media, and turn that visibility into real <span style={{ color: 'var(--accent)', fontWeight: 600 }}>enquiries and sales</span>. I work remotely across India and on-site in Lucknow, Kanpur and Noida.
@@ -423,7 +424,7 @@ export default function HomePage() {
                 {cms?.about?.heading || <>Direct Freelance Partner, <span className="gradient-text">Not An Agency Bureaucracy</span></>}
               </h2>
               {cms?.about?.description ? (
-                <div style={{ color: 'var(--text2)', fontSize: '1.02rem', lineHeight: 1.7, marginBottom: '24px' }} dangerouslySetInnerHTML={{ __html: cms.about.description }} />
+                <div style={{ color: 'var(--text2)', fontSize: '1.02rem', lineHeight: 1.7, marginBottom: '24px' }} dangerouslySetInnerHTML={{ __html: sanitizeRichText(cms.about.description) || '' }} />
               ) : (
                 <>
                   <p style={{ color: 'var(--text2)', fontSize: '1.02rem', lineHeight: 1.7, marginBottom: '16px' }}>

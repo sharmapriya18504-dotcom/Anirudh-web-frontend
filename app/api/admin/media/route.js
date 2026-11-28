@@ -1,4 +1,4 @@
-import { assertCsrf, jsonError, requireAdmin } from '../../../../src/lib/adminAuth.js';
+import { guardAdminWrite, jsonError, requireAdmin } from '../../../../src/lib/adminAuth.js';
 import { createMedia, listMedia } from '../../../../src/lib/media.js';
 
 export const runtime = 'nodejs';
@@ -19,8 +19,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const admin = await guardAdminWrite(request);
     return Response.json(await createMedia(admin, await request.formData()), { status: 201 });
   } catch (error) {
     return jsonError(error);

@@ -1,32 +1,115 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import './admin.css';
 import { adminApi, uploadAdminFile } from './api.js';
 import { mediaUrl } from '../cms/CmsContext.jsx';
+import { sanitizeRichText } from '../lib/sanitizeHtml.js';
 
-const NAV = [
-  ['dashboard', 'Dashboard'],
-  ['hero', 'Homepage'],
-  ['about', 'About'],
-  ['services', 'Services'],
-  ['skills', 'Skills'],
-  ['cases', 'Case Studies'],
-  ['steps', 'Working Process'],
-  ['pricing', 'Pricing'],
-  ['testimonials', 'Testimonials'],
-  ['blog', 'Blog'],
-  ['faqs', 'FAQ'],
-  ['contact', 'Contact'],
-  ['navigation', 'Navigation'],
-  ['footer', 'Footer'],
-  ['media', 'Media Library'],
-  ['appearance', 'Appearance'],
-  ['interaction', 'Animations & Sounds'],
-  ['seo', 'SEO Settings'],
-  ['messages', 'Messages / Leads'],
-  ['account', 'Admin Settings'],
+const ADMIN_THEME_KEY = 'ak_admin_theme';
+const ConfirmContext = React.createContext(() => Promise.resolve(false));
+
+function readAdminTheme() {
+  if (typeof window === 'undefined') return 'dark';
+  const saved = window.localStorage.getItem(ADMIN_THEME_KEY);
+  return saved === 'light' || saved === 'dark' ? saved : 'dark';
+}
+
+function applyAdminTheme(theme) {
+  document.documentElement.setAttribute('data-admin-theme', theme);
+  window.localStorage.setItem(ADMIN_THEME_KEY, theme);
+}
+
+function ThemeSwitch({ theme, onToggle }) {
+  const next = theme === 'dark' ? 'light' : 'dark';
+  const label = `Switch to ${next} mode`;
+  const Icon = theme === 'dark' ? Moon : Sun;
+  return (
+    <button className="admin-theme-switch" type="button" aria-pressed={theme === 'light'} aria-label={label} title={label} onClick={onToggle} suppressHydrationWarning>
+      <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
+}
+
+function useConfirm() {
+  return React.useContext(ConfirmContext);
+}
+
+function ConfirmProvider({ children }) {
+  const [message, setMessage] = useState('');
+  const resolver = React.useRef(null);
+
+  const ask = (text) => new Promise((resolve) => {
+    resolver.current = resolve;
+    setMessage(String(text || 'Please confirm.'));
+  });
+
+  const answer = (value) => {
+    const resolve = resolver.current;
+    resolver.current = null;
+    setMessage('');
+    if (resolve) resolve(value);
+  };
+
+  useEffect(() => {
+    if (!message) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') answer(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [message]);
+
+  return (
+    <ConfirmContext.Provider value={ask}>
+      {children}
+      {message ? (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => answer(false)}>
+          <div className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="admin-confirm-title">Please confirm</h2>
+            <p>{message}</p>
+            <div className="admin-actions">
+              <button className="btn btn-orange" type="button" onClick={() => answer(true)}>Continue</button>
+              <button className="btn btn-ghost" type="button" onClick={() => answer(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </ConfirmContext.Provider>
+  );
+}
+
+const NAV_GROUPS = [
+  ['Content', [
+    ['dashboard', 'Dashboard'],
+    ['hero', 'Homepage'],
+    ['about', 'About'],
+    ['services', 'Services'],
+    ['skills', 'Skills'],
+    ['cases', 'Case Studies'],
+    ['steps', 'Working Process'],
+    ['pricing', 'Pricing'],
+    ['testimonials', 'Testimonials'],
+    ['blog', 'Blog'],
+    ['faqs', 'FAQ'],
+  ]],
+  ['Site', [
+    ['contact', 'Contact'],
+    ['navigation', 'Navigation'],
+    ['footer', 'Footer'],
+    ['media', 'Media Library'],
+    ['appearance', 'Appearance'],
+    ['interaction', 'Animations & Sounds'],
+    ['seo', 'SEO Settings'],
+  ]],
+  ['Account', [
+    ['messages', 'Messages'],
+    ['account', 'Admin Settings'],
+  ]],
 ];
+
+const NAV = NAV_GROUPS.flatMap((group) => group[1]);
 
 const RESOURCE_FIELDS = {
   services: [
@@ -68,6 +151,7 @@ export default function AdminApp() {
   const [view, setView] = useState('dashboard');
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState('');
+  const [theme, setTheme] = useState('dark');
   const resetToken = useMemo(() => (
     typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('reset') || ''
   ), []);
@@ -78,32 +162,67 @@ export default function AdminApp() {
   };
 
   useEffect(() => {
+    const saved = readAdminTheme();
+    document.documentElement.setAttribute('data-admin-theme', saved);
+    setTheme(saved);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.classList.add('admin-theme-animating');
+    applyAdminTheme(next);
+    setTheme(next);
+    window.setTimeout(() => document.documentElement.classList.remove('admin-theme-animating'), 220);
+  };
+
+  useEffect(() => {
     if (resetToken) return;
     adminApi('/me').then((user) => setMe(user?.email ? user : null)).catch(() => setMe(null));
   }, [resetToken]);
 
   return (
-    <div className="admin-root">
+    <div className="admin-root" data-admin-theme={theme} suppressHydrationWarning>
+      <ConfirmProvider>
       {me ? (
         <aside className={`admin-side ${menu ? 'open' : ''}`}>
-          <div className="admin-brand">ANIRUDH <span>CMS</span></div>
-          {NAV.map(([id, label]) => (
-            <button key={id} className={view === id ? 'active' : ''} type="button" onClick={() => { setView(id); setMenu(false); }}>{label}</button>
-          ))}
-          <button type="button" onClick={async () => { await adminApi('/logout', { method: 'POST' }); setMe(null); }}>Logout</button>
+          <div className="admin-brand">
+            <span className="admin-mark">AK</span>
+            <div>
+              <strong>Anirudh Kumar</strong>
+              <small>Content studio</small>
+            </div>
+          </div>
+          <div className="admin-nav">
+            {NAV_GROUPS.map(([group, items]) => (
+              <div className="admin-nav-group" key={group}>
+                <p className="admin-nav-label">{group}</p>
+                {items.map(([id, label]) => (
+                  <button key={id} className={view === id ? 'active' : ''} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => { setView(id); setMenu(false); }}>{label}</button>
+                ))}
+              </div>
+            ))}
+          </div>
+          <button className="admin-logout" type="button" onClick={async () => { await adminApi('/logout', { method: 'POST' }); setMe(null); }}>Sign out</button>
         </aside>
       ) : null}
-      <main className="admin-main">
+      {me && menu ? <button className="admin-backdrop" type="button" aria-label="Close menu" onClick={() => setMenu(false)} /> : null}
+      <main className={`admin-main ${me ? 'admin-main-auth' : ''}`}>
         {me ? (
           <div className="admin-top">
             <button className="btn btn-dark admin-menu" type="button" onClick={() => setMenu((open) => !open)}>Menu</button>
-            <strong>{NAV.find((item) => item[0] === view)?.[1]}</strong>
-            <span>{me.email}</span>
+            <div className="admin-heading-wrap">
+              <p className="admin-kicker">Admin</p>
+              <strong className="admin-heading">{NAV.find((item) => item[0] === view)?.[1]}</strong>
+            </div>
+            <div className="admin-top-actions">
+              <span className="admin-user">{me.email}</span>
+              <ThemeSwitch theme={theme} onToggle={toggleTheme} />
+            </div>
           </div>
         ) : null}
-        {me === undefined && !resetToken ? <p className="admin-login">Checking your session…</p> : null}
-        {me === null && !resetToken ? <Login onSuccess={setMe} notify={notify} /> : null}
-        {resetToken ? <ResetPassword token={resetToken} notify={notify} /> : null}
+        {me === undefined && !resetToken ? <p className="admin-status">Checking your session…</p> : null}
+        {me === null && !resetToken ? <Login onSuccess={setMe} notify={notify} theme={theme} onToggleTheme={toggleTheme} /> : null}
+        {resetToken ? <ResetPassword token={resetToken} notify={notify} theme={theme} onToggleTheme={toggleTheme} /> : null}
         {me && view === 'dashboard' ? <Dashboard /> : null}
         {me && RESOURCE_FIELDS[view] ? (
           <ResourceEditor
@@ -119,14 +238,15 @@ export default function AdminApp() {
         {me && view === 'media' ? <MediaLibrary notify={notify} /> : null}
         {me && view === 'seo' ? <SeoEditor notify={notify} /> : null}
         {me && view === 'messages' ? <Messages notify={notify} /> : null}
-        {me && view === 'account' ? <Account notify={notify} /> : null}
+        {me && view === 'account' ? <Account notify={notify} onSignedOut={() => setMe(null)} /> : null}
       </main>
       {toast ? <div className="admin-toast">{toast}</div> : null}
+      </ConfirmProvider>
     </div>
   );
 }
 
-function Login({ onSuccess, notify }) {
+function Login({ onSuccess, notify, theme, onToggleTheme }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -156,20 +276,31 @@ function Login({ onSuccess, notify }) {
   };
 
   return (
-    <form className="admin-login admin-form" onSubmit={submit}>
-      <h1>Admin login</h1>
-      <label>ID<input value={email} onChange={(event) => setEmail(event.target.value)} type="text" autoComplete="username" required /></label>
-      <label>Password<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" required /></label>
-      {error ? <p>{error}</p> : null}
-      <div className="admin-actions">
-        <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button className="btn btn-ghost" type="button" onClick={forgot}>Forgot password</button>
-      </div>
-    </form>
+    <div className="admin-login-shell">
+      <form className="admin-login admin-form" onSubmit={submit}>
+        <div className="admin-login-tools"><ThemeSwitch theme={theme} onToggle={onToggleTheme} /></div>
+        <div className="admin-brand">
+          <span className="admin-mark">AK</span>
+          <div>
+            <strong>Anirudh Kumar</strong>
+            <small>Content studio</small>
+          </div>
+        </div>
+        <h1>Sign in</h1>
+        <p className="admin-lead">Use your admin ID and password.</p>
+        <label>ID<input value={email} onChange={(event) => setEmail(event.target.value)} type="text" autoComplete="username" required /></label>
+        <label>Password<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" required /></label>
+        {error ? <p className="admin-error">{error}</p> : null}
+        <div className="admin-actions">
+          <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button className="btn btn-ghost" type="button" onClick={forgot}>Forgot password</button>
+        </div>
+      </form>
+    </div>
   );
 }
 
-function ResetPassword({ token, notify }) {
+function ResetPassword({ token, notify, theme, onToggleTheme }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const submit = async (event) => {
@@ -183,12 +314,123 @@ function ResetPassword({ token, notify }) {
     }
   };
   return (
-    <form className="admin-login admin-form" onSubmit={submit}>
-      <h1>Choose a new password</h1>
-      <label>New password<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" minLength={6} required /></label>
-      {error ? <p>{error}</p> : null}
-      <button className="btn btn-orange" type="submit">Update password</button>
-    </form>
+    <div className="admin-login-shell">
+      <form className="admin-login admin-form" onSubmit={submit}>
+        <div className="admin-login-tools"><ThemeSwitch theme={theme} onToggle={onToggleTheme} /></div>
+        <div className="admin-brand">
+          <span className="admin-mark">AK</span>
+          <div>
+            <strong>Anirudh Kumar</strong>
+            <small>Content studio</small>
+          </div>
+        </div>
+        <h1>Choose a new password</h1>
+        <label>New password<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" minLength={8} required /></label>
+        {error ? <p className="admin-error">{error}</p> : null}
+        <button className="btn btn-orange" type="submit">Update password</button>
+      </form>
+    </div>
+  );
+}
+
+function statusLabel(status) {
+  return String(status || '').replaceAll('_', ' ');
+}
+
+function BarList({ title, rows }) {
+  const items = Array.isArray(rows) ? rows : [];
+  const total = items.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  const max = Math.max(1, ...items.map((item) => Number(item.count || 0)));
+  return (
+    <section className="admin-card admin-chart">
+      <h2>{title}</h2>
+      {total === 0 ? <p className="admin-empty">No data available yet.</p> : (
+        <div className="admin-bars">
+          {items.map((item) => (
+            <div className="admin-bar-row" key={item.status}>
+              <span>{statusLabel(item.status)}</span>
+              <div className="admin-bar-track" aria-hidden="true"><span style={{ width: `${(Number(item.count) / max) * 100}%` }} /></div>
+              <strong>{item.count}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Doughnut({ title, rows }) {
+  const items = Array.isArray(rows) ? rows : [];
+  const total = items.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  const visible = items.filter((item) => Number(item.count) > 0);
+  const colors = ['#ff6b00', '#5c5c5c', '#8a8a8a', '#c4c4c4'];
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  let angle = -90;
+  const slices = visible.map((item, index) => {
+    const fraction = Number(item.count) / total;
+    const slice = {
+      ...item,
+      color: colors[index % colors.length],
+      dash: `${fraction * circumference} ${circumference}`,
+      rotation: angle,
+    };
+    angle += fraction * 360;
+    return slice;
+  });
+  return (
+    <section className="admin-card admin-chart">
+      <h2>{title}</h2>
+      {total === 0 ? <p className="admin-empty">No data available yet.</p> : (
+        <div className="admin-doughnut">
+          <svg viewBox="0 0 120 120" role="img" aria-label={title}>
+            {slices.map((slice) => (
+              <circle key={slice.status} cx="60" cy="60" r={radius} fill="none" stroke={slice.color} strokeWidth="14" strokeDasharray={slice.dash} transform={`rotate(${slice.rotation} 60 60)`}>
+                <title>{`${statusLabel(slice.status)}: ${slice.count}`}</title>
+              </circle>
+            ))}
+          </svg>
+          <ul>
+            {items.map((item) => (
+              <li key={item.status}>
+                <i style={{ background: Number(item.count) > 0 ? colors[visible.indexOf(item) % colors.length] : 'transparent' }} />
+                <span>{statusLabel(item.status)}</span>
+                <strong>{item.count}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function EnquiryLine({ rows }) {
+  const items = Array.isArray(rows) ? rows : [];
+  const total = items.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  const max = Math.max(1, ...items.map((item) => Number(item.count || 0)));
+  const width = 320;
+  const height = 120;
+  const step = items.length > 1 ? width / (items.length - 1) : 0;
+  const points = items.map((item, index) => {
+    const x = items.length === 1 ? width / 2 : index * step;
+    const y = height - (Number(item.count) / max) * (height - 16) - 8;
+    return `${x},${y}`;
+  }).join(' ');
+  return (
+    <section className="admin-card admin-chart">
+      <h2>Enquiries by date</h2>
+      {total === 0 ? <p className="admin-empty">No data available yet.</p> : (
+        <svg className="admin-line" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Enquiries by date">
+          <polyline points={points} />
+          {items.map((item, index) => {
+            const x = items.length === 1 ? width / 2 : index * step;
+            const y = height - (Number(item.count) / max) * (height - 16) - 8;
+            return <circle key={item.date} cx={x} cy={y} r="3"><title>{`${item.date}: ${item.count}`}</title></circle>;
+          })}
+        </svg>
+      )}
+    </section>
   );
 }
 
@@ -196,8 +438,8 @@ function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { adminApi('/dashboard').then(setData).catch((err) => setError(err.message)); }, []);
-  if (error) return <p>{error}</p>;
-  if (!data?.counts || !Array.isArray(data.messages) || !Array.isArray(data.activity)) return <p>Loading dashboard…</p>;
+  if (error) return <p className="admin-error">{error}</p>;
+  if (!data?.counts || !Array.isArray(data.messages) || !Array.isArray(data.activity)) return <p className="admin-status">Loading dashboard…</p>;
   const cards = [
     ['Blog posts', data.counts.posts],
     ['Published', data.counts.published_posts],
@@ -213,23 +455,37 @@ function Dashboard() {
       <div className="admin-grid">
         {cards.map(([label, value]) => <article className="admin-card admin-stat" key={label}><span>{label}</span><strong>{value}</strong></article>)}
       </div>
-      <section className="admin-card" style={{ marginTop: 16 }}>
+      <div className="admin-chart-grid">
+        <Doughnut title="Blog posts by status" rows={data.charts?.posts} />
+        <BarList title="Services by status" rows={data.charts?.services} />
+        <BarList title="Case studies by status" rows={data.charts?.caseStudies} />
+        <BarList title="Testimonials by status" rows={data.charts?.testimonials} />
+        <BarList title="Enquiries by status" rows={data.charts?.enquiriesByStatus} />
+        <EnquiryLine rows={data.charts?.enquiriesByDate} />
+      </div>
+      {Array.isArray(data.unavailable) && data.unavailable.length ? (
+        <p className="admin-note">{data.unavailable.join(' ')}</p>
+      ) : null}
+      <div className="admin-sections">
+      <section className="admin-card">
         <h2>Latest messages</h2>
         {data.messages.length ? (
           <table className="admin-table">
             <tbody>{data.messages.map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.phone}</td><td>{item.status}</td></tr>)}</tbody>
           </table>
-        ) : <p className="admin-empty">No messages yet.</p>}
+        ) : <p className="admin-empty">No data available yet.</p>}
       </section>
-      <section className="admin-card" style={{ marginTop: 16 }}>
+      <section className="admin-card">
         <h2>Recent activity</h2>
-        {data.activity.length ? data.activity.map((item) => <p key={item.id}>{item.action} {item.entity} {item.detail || ''}</p>) : <p className="admin-empty">No activity yet.</p>}
+        {data.activity.length ? <div className="admin-activity">{data.activity.map((item) => <p key={item.id}><strong>{item.action}</strong> <span>{item.entity}</span> {item.detail || ''}</p>)}</div> : <p className="admin-empty">No data available yet.</p>}
       </section>
+      </div>
     </>
   );
 }
 
 function ResourceEditor({ name, fields, notify }) {
+  const ask = useConfirm();
   const [rows, setRows] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -261,7 +517,7 @@ function ResourceEditor({ name, fields, notify }) {
   };
 
   const remove = async (row) => {
-    if (!window.confirm('Delete this item?')) return;
+    if (!(await ask('Delete this item?'))) return;
     setError('');
     try {
       await adminApi(`/resources/${name}/${row.id}`, { method: 'DELETE' });
@@ -353,6 +609,7 @@ function Editor({ fields, draft, setDraft, onSubmit, error, busy, onCancel }) {
 }
 
 function PricingEditor({ notify }) {
+  const ask = useConfirm();
   const [rows, setRows] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -381,7 +638,7 @@ function PricingEditor({ notify }) {
     }
   };
   const remove = async (row) => {
-    if (!window.confirm('Delete this package?')) return;
+    if (!(await ask('Delete this package?'))) return;
     setError('');
     try {
       await adminApi(`/pricing/${row.id}`, { method: 'DELETE' });
@@ -420,6 +677,7 @@ function PricingEditor({ notify }) {
 }
 
 function CaseEditor({ notify }) {
+  const ask = useConfirm();
   const [rows, setRows] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -462,7 +720,7 @@ function CaseEditor({ notify }) {
     }
   };
   const remove = async (row) => {
-    if (!window.confirm('Delete this case study?')) return;
+    if (!(await ask('Delete this case study?'))) return;
     setError('');
     try {
       await adminApi(`/content/projects/${row.id}`, { method: 'DELETE' });
@@ -500,6 +758,7 @@ function CaseEditor({ notify }) {
 }
 
 function BlogEditor({ notify }) {
+  const ask = useConfirm();
   const [rows, setRows] = useState(null);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -606,7 +865,7 @@ function BlogEditor({ notify }) {
     }
   };
   const remove = async (row) => {
-    if (!window.confirm('Delete this post?')) return;
+    if (!(await ask('Delete this post?'))) return;
     setError('');
     try {
       await adminApi(`/content/posts/${row.id}`, { method: 'DELETE' });
@@ -659,7 +918,7 @@ function BlogEditor({ notify }) {
           </div>
           <label>Article<textarea id="post-content" rows={14} value={draft.content || ''} onChange={(event) => setDraft({ ...draft, content: event.target.value })} /></label>
           <label>Show table of contents<input type="checkbox" checked={draft.toc_enabled !== false && draft.toc_enabled !== 0} onChange={(event) => setDraft({ ...draft, toc_enabled: event.target.checked })} /></label>
-          {draft.content ? <div className="admin-card" dangerouslySetInnerHTML={{ __html: draft.content }} /> : null}
+          {draft.content ? <div className="admin-card" dangerouslySetInnerHTML={{ __html: sanitizeRichText(draft.content) || '' }} /> : null}
           <label>Category<input value={draft.category || draft.category_name || ''} onChange={(event) => setDraft({ ...draft, category: event.target.value })} /></label>
           <label>Tags<input value={Array.isArray(draft.tags) ? draft.tags.join(', ') : (draft.tags || '')} onChange={(event) => setDraft({ ...draft, tags: event.target.value })} /></label>
           <label>Author<input value={draft.author || ''} onChange={(event) => setDraft({ ...draft, author: event.target.value })} /></label>
@@ -708,6 +967,13 @@ function SettingsEditor({ name, notify }) {
         light_bg: row.lightBg,
         dark_bg: row.darkBg,
         button_radius: row.buttonRadius,
+        animations_enabled: row.animationsEnabled,
+        animation_style: row.animationStyle,
+        hover_enabled: row.hoverEnabled,
+        scroll_reveal: row.scrollReveal,
+        sound_enabled: row.soundEnabled,
+        sound_volume: row.soundVolume,
+        sound_url: row.soundUrl,
       };
       Object.entries(aliases).forEach(([key, value]) => {
         if (next[key] == null && value != null) next[key] = value;
@@ -797,6 +1063,7 @@ function ImageField({ value, onChange }) {
 }
 
 function MediaLibrary({ notify }) {
+  const ask = useConfirm();
   const [files, setFiles] = useState(null);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
@@ -847,11 +1114,11 @@ function MediaLibrary({ notify }) {
               }} />
               <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={(event) => { const next = event.target.files?.[0]; event.target.value = ''; sendFile(next, file.id); }} />
               <button className="btn btn-dark" type="button" disabled={busy} onClick={async () => {
-                if (!window.confirm('Delete this image?')) return;
+                if (!(await ask('Delete this image?'))) return;
                 try {
                   await adminApi(`/media/${file.id}`, { method: 'DELETE' });
                 } catch (err) {
-                  if (err.status === 409 && window.confirm(`${err.message} Continue?`)) await adminApi(`/media/${file.id}?confirm=1`, { method: 'DELETE' });
+                  if (err.status === 409 && await ask(`${err.message} Continue?`)) await adminApi(`/media/${file.id}?confirm=1`, { method: 'DELETE' });
                   else setError(err.message);
                 }
                 load();
@@ -889,6 +1156,7 @@ function SeoEditor({ notify }) {
 }
 
 function Messages({ notify }) {
+  const ask = useConfirm();
   const [rows, setRows] = useState(null);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -921,7 +1189,7 @@ function Messages({ notify }) {
     <section className="admin-card">
       <div className="admin-actions">
         <input placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All</option><option>new</option><option>read</option><option>in_progress</option><option>closed</option></select>
+        <select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All</option><option>new</option><option>read</option><option>in_progress</option><option>replied</option><option>closed</option></select>
         <button className="btn btn-dark" type="button" onClick={download}>Export CSV</button>
       </div>
       {error ? <p>{error}</p> : null}
@@ -929,10 +1197,10 @@ function Messages({ notify }) {
         <article key={row.id} className="admin-card">
           <strong>{row.name}</strong> · {row.phone} · {row.email || 'No email'}
           <p>{row.service ? `${row.service} · ` : ''}{row.message}</p>
-          <label>Status<select value={row.status} onChange={(event) => update(row, { status: event.target.value, notes: row.notes }, 'Status updated.')}><option>new</option><option>read</option><option>in_progress</option><option>closed</option></select></label>
+          <label>Status<select value={row.status} onChange={(event) => update(row, { status: event.target.value, notes: row.notes }, 'Status updated.')}><option>new</option><option>read</option><option>in_progress</option><option>replied</option><option>closed</option></select></label>
           <label>Internal notes<textarea defaultValue={row.notes || ''} onBlur={(event) => update(row, { status: row.status, notes: event.target.value }, 'Note saved.')} /></label>
           <button className="btn btn-dark" type="button" onClick={async () => {
-            if (!window.confirm('Delete this enquiry?')) return;
+            if (!(await ask('Delete this enquiry?'))) return;
             setError('');
             try {
               await adminApi(`/content/enquiries/${row.id}`, { method: 'DELETE' });
@@ -948,28 +1216,69 @@ function Messages({ notify }) {
   );
 }
 
-function Account({ notify }) {
+function Account({ notify, onSignedOut }) {
   const [currentPassword, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [profile, setProfile] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const loadSessions = () => adminApi('/sessions').then((data) => setSessions(data.sessions || [])).catch((err) => setError(err.message));
+  useEffect(() => {
+    adminApi('/me').then(setProfile).catch(() => {});
+    loadSessions();
+  }, []);
   const submit = async (event) => {
     event.preventDefault();
+    setError('');
     try {
-      await adminApi('/change-password', { method: 'POST', body: { currentPassword, password } });
+      const result = await adminApi('/change-password', { method: 'POST', body: { currentPassword, password } });
       setCurrent('');
       setPassword('');
-      notify('Password changed.');
+      notify('Password changed. Sign in again on every device.');
+      if (result.signedOut) onSignedOut();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const revoke = async (id) => {
+    setError('');
+    try {
+      const result = await adminApi(`/sessions/${id}`, { method: 'DELETE' });
+      if (result.signedOut) onSignedOut();
+      else loadSessions();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const revokeAll = async () => {
+    setError('');
+    try {
+      await adminApi('/sessions/revoke', { method: 'POST', body: {} });
+      notify('Signed out on every device.');
+      onSignedOut();
     } catch (err) {
       setError(err.message);
     }
   };
   return (
-    <form className="admin-card admin-form" onSubmit={submit}>
-      <h2>Change password</h2>
-      <label>Current password<input type="password" value={currentPassword} onChange={(event) => setCurrent(event.target.value)} required /></label>
-      <label>New password<input type="password" value={password} minLength={6} onChange={(event) => setPassword(event.target.value)} required /></label>
-      {error ? <p>{error}</p> : null}
-      <button className="btn btn-orange" type="submit">Update password</button>
-    </form>
+    <section>
+      <form className="admin-card admin-form" onSubmit={submit}>
+        <h2>Change password</h2>
+        {profile?.lastLoginAt ? <p>Last login: {new Date(profile.lastLoginAt).toLocaleString()}</p> : null}
+        <label>Current password<input type="password" value={currentPassword} onChange={(event) => setCurrent(event.target.value)} required /></label>
+        <label>New password<input type="password" value={password} minLength={8} onChange={(event) => setPassword(event.target.value)} required /></label>
+        {error ? <p>{error}</p> : null}
+        <button className="btn btn-orange" type="submit">Update password</button>
+      </form>
+      <section className="admin-card">
+        <h2>Active sessions</h2>
+        <button className="btn btn-dark" type="button" onClick={revokeAll}>Log out all devices</button>
+        {sessions.length === 0 ? <p className="admin-empty">No active sessions.</p> : sessions.map((session) => (
+          <p key={session.id}>{session.current ? 'This device' : 'Other device'} · {session.userAgent || 'Unknown device'} · {session.ip || 'Unknown IP'}
+            <button className="btn btn-ghost" type="button" onClick={() => revoke(session.id)}>Log out</button>
+          </p>
+        ))}
+      </section>
+    </section>
   );
 }

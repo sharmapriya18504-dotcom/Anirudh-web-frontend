@@ -16,7 +16,7 @@ function setCookies(response) {
 async function login() {
   const response = await fetch(`${base}/api/admin/login`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', origin: base },
     body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }),
   });
   const cookies = setCookies(response);
@@ -29,7 +29,7 @@ async function login() {
 }
 
 async function send(session, method, url, body) {
-  const headers = session ? { cookie: session.cookie } : {};
+  const headers = session ? { cookie: session.cookie, origin: base } : { origin: base };
   if (session && method !== 'GET') headers['x-csrf-token'] = session.csrf;
   if (body !== undefined && !(body instanceof FormData)) {
     headers['content-type'] = 'application/json';

@@ -1,4 +1,4 @@
-import { assertCsrf, jsonError, requireAdmin } from '../../../../../src/lib/adminAuth.js';
+import { guardAdminWrite, jsonError, requireAdmin } from '../../../../../src/lib/adminAuth.js';
 import {
   createEnquiry,
   createPost,
@@ -31,8 +31,9 @@ const creates = {
   enquiries: createEnquiry,
 };
 
-export async function GET(request, { params }) {
+export async function GET(request, context) {
   try {
+    const params = await context.params;
     await requireAdmin();
     const list = lists[params.resource];
     if (!list) return Response.json({ error: 'Unknown section.' }, { status: 404 });
@@ -44,10 +45,10 @@ export async function GET(request, { params }) {
   }
 }
 
-export async function POST(request, { params }) {
+export async function POST(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     const create = creates[params.resource];
     if (!create) return Response.json({ error: 'Unknown section.' }, { status: 404 });
     const body = await request.json().catch(() => ({}));

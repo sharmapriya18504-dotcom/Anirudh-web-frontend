@@ -504,7 +504,11 @@
       flex-direction: column;
       gap: 5px;
       width: 28px;
-      cursor: pointer
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0
     }
 
     .hamburger span {
@@ -3232,7 +3236,7 @@
 
     .hamburger span {
       height: 2px;
-      background: #06060F;
+      background: var(--text);
       border-radius: 2px;
       transition: all var(--transition)
     }
@@ -8906,6 +8910,11 @@ body.is-blog-post .wa-float {
     height: 44px;
     align-items: center;
     justify-content: center;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    color: var(--text);
   }
 
   .hamburger span {
@@ -9059,6 +9068,33 @@ button:focus-visible,
 @keyframes heroFloat {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
+}
+
+[data-theme="dark"] #navbar,
+[data-theme="dark"] nav {
+  background: #111111 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+
+[data-theme="dark"] .nav-logo,
+[data-theme="dark"] .nav-logo-text,
+[data-theme="dark"] .nav-links a {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .hamburger,
+[data-theme="dark"] .theme-btn {
+  background: transparent !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .hamburger span {
+  background: #ffffff !important;
+}
+
+[data-theme="dark"] .mobile-menu {
+  background: #111111 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

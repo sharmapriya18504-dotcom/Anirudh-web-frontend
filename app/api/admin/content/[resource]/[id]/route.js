@@ -1,4 +1,4 @@
-import { assertCsrf, jsonError, requireAdmin } from '../../../../../../src/lib/adminAuth.js';
+import { guardAdminWrite, jsonError, requireAdmin } from '../../../../../../src/lib/adminAuth.js';
 import {
   deleteEnquiry,
   deletePost,
@@ -42,8 +42,9 @@ function numberId(params) {
   return id;
 }
 
-export async function GET(_request, { params }) {
+export async function GET(_request, context) {
   try {
+    const params = await context.params;
     await requireAdmin();
     const read = reads[params.resource];
     if (!read) return Response.json({ error: 'Unknown section.' }, { status: 404 });
@@ -53,10 +54,10 @@ export async function GET(_request, { params }) {
   }
 }
 
-export async function PUT(request, { params }) {
+export async function PUT(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     const update = updates[params.resource];
     if (!update) return Response.json({ error: 'Unknown section.' }, { status: 404 });
     const body = await request.json().catch(() => ({}));
@@ -66,10 +67,10 @@ export async function PUT(request, { params }) {
   }
 }
 
-export async function DELETE(request, { params }) {
+export async function DELETE(request, context) {
   try {
-    const admin = await requireAdmin();
-    assertCsrf(request);
+    const params = await context.params;
+    const admin = await guardAdminWrite(request);
     const remove = removes[params.resource];
     if (!remove) return Response.json({ error: 'Unknown section.' }, { status: 404 });
     return Response.json(await remove(admin, numberId(params)));

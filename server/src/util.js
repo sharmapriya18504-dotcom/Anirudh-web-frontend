@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { query } from './db.js';
+import { sanitizeRichText } from '../../src/lib/sanitizeHtml.js';
+import { assertExpressOrigin } from '../../src/lib/requestOrigin.js';
 
 export function slugify(value) {
   const slug = String(value || '')
@@ -19,8 +21,7 @@ export function text(value, max = 500) {
 }
 
 export function html(value, max = 500000) {
-  if (value == null) return null;
-  return String(value).replace(/\u0000/g, '').slice(0, max);
+  return sanitizeRichText(value, max);
 }
 
 export function integer(value, fallback = 0) {
@@ -74,6 +75,7 @@ export function issueCsrf(res) {
 }
 
 export function assertCsrf(req) {
+  assertExpressOrigin(req);
   const header = req.get('x-csrf-token');
   if (!header || header !== req.cookies.ak_csrf) {
     const error = new Error('Invalid CSRF token.');

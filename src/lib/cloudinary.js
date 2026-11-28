@@ -2,6 +2,7 @@ import crypto from 'crypto';
 
 const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_BYTES = 5 * 1024 * 1024;
+const REQUIRED_ENV = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
 
 function fail(status, message) {
   const error = new Error(message);
@@ -9,12 +10,28 @@ function fail(status, message) {
   throw error;
 }
 
+function envValue(name) {
+  return String(process.env[name] || '').trim();
+}
+
+export function cloudinaryConfigError() {
+  const missing = REQUIRED_ENV.filter((name) => !envValue(name));
+  if (missing.length) {
+    return `Cloudinary is not configured. Set ${missing.join(', ')} in the server environment. Do not prefix these names with NEXT_PUBLIC_.`;
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(envValue('CLOUDINARY_CLOUD_NAME'))) {
+    return 'CLOUDINARY_CLOUD_NAME is not a valid Cloudinary cloud name.';
+  }
+  return '';
+}
+
 export function cloudinaryConfigured() {
-  return Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET);
+  return cloudinaryConfigError() === '';
 }
 
 function assertConfigured() {
-  if (!cloudinaryConfigured()) fail(503, 'Cloudinary is not configured on the server.');
+  const message = cloudinaryConfigError();
+  if (message) fail(503, message);
 }
 
 export function assertImageFile({ name, type, buffer }) {
@@ -36,7 +53,7 @@ function magicMatches(buffer, type) {
 
 function sign(params) {
   const serialized = Object.keys(params).sort().map((key) => `${key}=${params[key]}`).join('&');
-  return crypto.createHash('sha1').update(`${serialized}${process.env.CLOUDINARY_API_SECRET}`).digest('hex');
+  return crypto.createHash('sha1').update(`${serialized}${envValue('CLOUDINARY_API_SECRET')}`).digest('hex');
 }
 
 export async function uploadToCloudinary(file, folder = 'anirudh-kumar') {
@@ -46,11 +63,11 @@ export async function uploadToCloudinary(file, folder = 'anirudh-kumar') {
   const params = { folder, timestamp };
   const body = new FormData();
   body.append('file', new Blob([checked.buffer], { type: checked.type }), checked.name);
-  body.append('api_key', process.env.CLOUDINARY_API_KEY);
+  body.append('api_key', envValue('CLOUDINARY_API_KEY'));
   body.append('timestamp', String(timestamp));
   body.append('folder', folder);
   body.append('signature', sign(params));
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload`, {
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${envValue('CLOUDINARY_CLOUD_NAME')}/image/upload`, {
     method: 'POST',
     body,
   });
@@ -75,13 +92,13 @@ export async function destroyCloudinary(publicId) {
   const params = { public_id: publicId, timestamp };
   const body = new FormData();
   body.append('public_id', publicId);
-  body.append('api_key', process.env.CLOUDINARY_API_KEY);
+  body.append('api_key', envValue('CLOUDINARY_API_KEY'));
   body.append('timestamp', String(timestamp));
   body.append('signature', sign(params));
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/destroy`, {
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${envValue('CLOUDINARY_CLOUD_NAME')}/image/destroy`, {
     method: 'POST',
     body,
   });
   const payload = await response.json().catch(() => ({}));
-  return response.ok && payload.result === 'ok';
+  return response.ok && (payload.result === 'ok' || payload.result === 'not found');
 }

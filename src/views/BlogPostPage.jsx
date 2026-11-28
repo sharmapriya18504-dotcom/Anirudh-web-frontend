@@ -4,6 +4,7 @@ import React, { useEffect, useMemo } from 'react';
 import { useSearchParams, Link, Navigate } from '../lib/router.jsx';
 import { BLOGS } from '../data/blogs.js';
 import { usePublishedPosts } from '../cms/CmsContext.jsx';
+import { sanitizeRichText } from '../lib/sanitizeHtml.js';
 
 export default function BlogPostPage({ slug: slugFromServer = '' }) {
   const [searchParams] = useSearchParams();
@@ -21,7 +22,8 @@ export default function BlogPostPage({ slug: slugFromServer = '' }) {
 
   const headings = useMemo(() => {
     if (!post || !post.content || post.tocEnabled === false) return [];
-    const matches = [...post.content.matchAll(/<h([23])>([\s\S]*?)<\/h\1>/gi)];
+    const safe = sanitizeRichText(post.content) || '';
+    const matches = [...safe.matchAll(/<h([23])>([\s\S]*?)<\/h\1>/gi)];
     return matches.map((m, idx) => ({
       id: `heading-${idx}`,
       text: m[2].replace(/<[^>]+>/g, '').trim(),
@@ -33,7 +35,8 @@ export default function BlogPostPage({ slug: slugFromServer = '' }) {
   const contentWithIds = useMemo(() => {
     if (!post || !post.content) return '';
     let idx = 0;
-    return post.content.replace(/<h([23])>([\s\S]*?)<\/h\1>/gi, (match, level, text) => {
+    const safe = sanitizeRichText(post.content) || '';
+    return safe.replace(/<h([23])>([\s\S]*?)<\/h\1>/gi, (match, level, text) => {
       const id = `heading-${idx++}`;
       return `<h${level} id="${id}">${text}</h${level}>`;
     });
