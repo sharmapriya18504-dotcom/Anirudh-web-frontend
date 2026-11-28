@@ -25,7 +25,7 @@ const routes = [
   '/testimonials',
 ];
 
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap() {
   const now = new Date();
@@ -35,7 +35,12 @@ export default async function sitemap() {
     changeFrequency: path === '/' || path === '/blog' ? 'weekly' : 'monthly',
     priority: path === '/' ? 1 : 0.7,
   }));
-  const posts = await publishedPosts();
+  let posts = [];
+  try {
+    posts = await publishedPosts();
+  } catch {
+    posts = [];
+  }
   const articles = posts.map((post) => ({
     url: `${SITE}/blog-post?post=${encodeURIComponent(post.slug)}`,
     lastModified: post.updated_at || now,
